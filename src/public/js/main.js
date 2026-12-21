@@ -29,7 +29,6 @@
 
     function setTheme(theme) {
         document.documentElement.setAttribute('data-theme', theme);
-        setStoredTheme(theme);
 
         // Update toggle label if it exists
         const label = document.querySelector('.theme-toggle-label');
@@ -42,6 +41,7 @@
         const current = document.documentElement.getAttribute('data-theme') || 'dark';
         const newTheme = current === 'light' ? 'dark' : 'light';
         setTheme(newTheme);
+        setStoredTheme(newTheme);
     }
 
     // Apply theme immediately on load (before DOM ready) to prevent flash
@@ -116,8 +116,26 @@
     // Copy to Clipboard
     // ==========================================================================
 
+    // Browsers offer navigator.clipboard only on HTTPS and localhost, but this
+    // server usually runs on plain HTTP in the local network
+    function writeClipboard(text) {
+        if (navigator.clipboard) {
+            return navigator.clipboard.writeText(text);
+        }
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.readOnly = true;
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        const copied = document.execCommand('copy');
+        field.remove();
+        return copied ? Promise.resolve() : Promise.reject(new Error('Copy failed'));
+    }
+
     function copyToClipboard(text, button) {
-        navigator.clipboard.writeText(text).then(() => {
+        writeClipboard(text).then(() => {
             const originalHtml = button.innerHTML;
             button.innerHTML = '<svg><use href="#icon-check"></use></svg>';
             button.classList.add('copied');

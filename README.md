@@ -1,7 +1,6 @@
 # Gigaset Central Phonebook
 
-[![Tests](https://github.com/jordiboehme/gigaset-central-phonebook/actions/workflows/test.yml/badge.svg)](https://github.com/jordiboehme/gigaset-central-phonebook/actions/workflows/test.yml)
-[![Docker](https://github.com/jordiboehme/gigaset-central-phonebook/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/jordiboehme/gigaset-central-phonebook/actions/workflows/docker-publish.yml)
+[![Tests and Docker](https://github.com/jordiboehme/gigaset-central-phonebook/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/jordiboehme/gigaset-central-phonebook/actions/workflows/docker-publish.yml)
 
 A web-based phonebook management server that generates XML phonebook files for Gigaset DECT phone systems. Features a responsive web UI for managing contacts and serves the phonebook XML directly to Gigaset devices.
 
@@ -87,6 +86,7 @@ Some Gigaset devices may not support dialing numbers with the + prefix. The Sett
 
 - **Local numbers**: `+4917612345678` → `017612345678` (country code replaced with 0)
 - **International numbers**: `+34609123456` → `0034609123456` (+ replaced with 00)
+- **Optional zero**: `+49 (0)176 12345678` → `017612345678` (the `(0)` is dropped)
 
 Configure your local country code in Settings to ensure local numbers are converted correctly. Existing contacts can be bulk-converted using the "Apply to Existing Entries" button.
 

@@ -50,3 +50,13 @@ test('generatePhonebookXml handles an empty phonebook', () => {
   const output = xml.generatePhonebookXml([]);
   assert.ok(output.includes('<list>\n</list>'));
 });
+
+test('leaves out characters that are not allowed in XML', () => {
+  const out = xml.generatePhonebookXml([{ surname: 'Be\u0007ll\u0000', name: '\ud83d' }]);
+  assert.ok(out.includes('surname="Bell" name=""'));
+});
+
+test('never cuts an emoji in half', () => {
+  const out = xml.generatePhonebookXml([{ surname: 'x'.repeat(31) + '😀y', name: '' }]);
+  assert.ok(out.includes(`surname="${'x'.repeat(31)}😀"`));
+});

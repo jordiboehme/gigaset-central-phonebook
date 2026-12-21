@@ -1,6 +1,7 @@
 const express = require('express');
 const settings = require('../services/settings');
 const gigaset = require('../services/gigaset');
+const { sendError } = require('../services/errors');
 
 const router = express.Router();
 
@@ -19,13 +20,14 @@ router.get('/', (req, res) => {
     };
     res.json(response);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to load settings' });
+    sendError(res, error, 'Failed to load settings');
   }
 });
 
 // PUT /api/settings - Update settings
 router.put('/', (req, res) => {
   try {
+    settings.validateUpdates(req.body);
     const updates = { ...req.body };
 
     // Encrypt password if provided in gigaset settings
@@ -49,7 +51,7 @@ router.put('/', (req, res) => {
     };
     res.json(response);
   } catch (error) {
-    res.status(500).json({ error: 'Failed to update settings' });
+    sendError(res, error, 'Failed to update settings');
   }
 });
 

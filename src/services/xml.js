@@ -4,9 +4,14 @@
 
 const MAX_FIELD_LENGTH = 32;
 
+// Everything XML 1.0 doesn't allow, halves of broken emoji included. A single
+// one of these makes the whole phonebook unreadable for the phones.
+const INVALID_XML_CHARS = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
 function escapeXml(str) {
   if (!str) return '';
   return str
+    .replace(INVALID_XML_CHARS, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -18,7 +23,8 @@ function escapeXml(str) {
 
 function truncateField(value, maxLength = MAX_FIELD_LENGTH) {
   if (!value) return '';
-  return value.substring(0, maxLength);
+  // Count characters, not UTF-16 units, so an emoji is never cut in half
+  return Array.from(value).slice(0, maxLength).join('');
 }
 
 function generatePhonebookXml(entries) {

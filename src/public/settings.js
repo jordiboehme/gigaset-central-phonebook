@@ -54,6 +54,7 @@
   // Regex patterns (matching backend)
   const SEPARATOR_REGEX = /[.\-_,;/\\()[\]{}]/g;
   const SPACES_REGEX = /\s+/g;
+  const OPTIONAL_ZERO_REGEX = /^(\s*(?:\+|00)[\d\s.\-/]*?)\(0\)\s*/;
 
   // Initialize
   async function init() {
@@ -166,6 +167,11 @@
     if (!phone) return phone;
 
     let result = phone;
+
+    // The optional zero in numbers like +49 (0)176
+    if (options.removeSeparators || options.phoneFormatConversion) {
+      result = result.replace(OPTIONAL_ZERO_REGEX, '$1');
+    }
 
     // Remove separators first
     if (options.removeSeparators) {
@@ -304,6 +310,7 @@
 
   // Gigaset functions
   let gigasetConfigured = false;
+  let gigasetHasPassword = false;
 
   async function loadGigasetStatus() {
     try {
@@ -315,7 +322,8 @@
       gigasetShowReminderEl.checked = status.showRefreshReminder !== false;
 
       // Password field is left empty - placeholder indicates if configured
-      if (status.hasPassword) {
+      gigasetHasPassword = status.hasPassword;
+      if (gigasetHasPassword) {
         gigasetPasswordEl.placeholder = 'Password saved (enter new to change)';
       }
 
@@ -331,10 +339,9 @@
     const hasUsername = gigasetUsernameEl.value.trim().length > 0;
     const hasPassword = gigasetPasswordEl.value.length > 0;
 
-    // Test and Save require all fields or existing config with new values
-    const canTestOrSave = hasUrl && hasUsername && hasPassword;
-    gigasetTestBtn.disabled = !canTestOrSave;
-    gigasetSaveBtn.disabled = !canTestOrSave;
+    // Test needs the password, Save can keep the stored one
+    gigasetTestBtn.disabled = !(hasUrl && hasUsername && hasPassword);
+    gigasetSaveBtn.disabled = !(hasUrl && hasUsername && (hasPassword || gigasetHasPassword));
 
     // Refresh requires device to be configured
     gigasetRefreshBtn.disabled = !gigasetConfigured;
@@ -376,7 +383,7 @@
       console.error('Failed to test connection:', error);
       showGigasetStatus('Failed to test connection', 'error');
     } finally {
-      gigasetTestBtn.disabled = false;
+      updateGigasetButtons();
       gigasetTestBtn.innerHTML = '<svg><use href="#icon-check"></use></svg> Test Connection';
     }
   }
@@ -398,7 +405,8 @@
           gigaset: {
             deviceUrl,
             username,
-            password,
+            // Left out when empty, so the stored password is kept
+            password: password || undefined,
             showRefreshReminder
           }
         })
@@ -407,6 +415,7 @@
       if (response.ok) {
         showGigasetStatus('Gigaset settings saved successfully', 'success');
         gigasetConfigured = true;
+        gigasetHasPassword = true;
         gigasetPasswordEl.value = '';
         gigasetPasswordEl.placeholder = 'Password saved (enter new to change)';
         updateGigasetButtons();
@@ -418,7 +427,7 @@
       console.error('Failed to save Gigaset settings:', error);
       showGigasetStatus('Failed to save settings', 'error');
     } finally {
-      gigasetSaveBtn.disabled = false;
+      updateGigasetButtons();
       gigasetSaveBtn.innerHTML = '<svg><use href="#icon-check"></use></svg> Save Settings';
     }
   }

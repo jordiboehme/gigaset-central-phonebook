@@ -18,7 +18,10 @@
 
     function handleExport() {
         fetch('/api/export')
-            .then(response => response.blob())
+            .then(async response => {
+                if (!response.ok) throw new Error((await response.json()).error);
+                return response.blob();
+            })
             .then(blob => {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -29,7 +32,7 @@
             })
             .catch(error => {
                 console.error('Failed to export:', error);
-                if (window.showToast) window.showToast('Export failed.', 'error');
+                if (window.showToast) window.showToast('Export failed: ' + error.message, 'error');
             });
     }
 

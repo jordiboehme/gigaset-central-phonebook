@@ -2,13 +2,12 @@ const https = require('https');
 const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
-const path = require('path');
+const { dataFile, writeFileAtomic } = require('./files');
 
 // Timeout for API calls (10 seconds)
 const API_TIMEOUT_MS = 10000;
 
-const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data');
-const KEY_FILE = path.join(DATA_DIR, '.encryption-key');
+const KEY_FILE = dataFile('.encryption-key');
 
 /**
  * Derive an encryption key from a persistent salt file.
@@ -24,12 +23,8 @@ function deriveKey() {
   if (fs.existsSync(KEY_FILE)) {
     salt = fs.readFileSync(KEY_FILE, 'utf8');
   } else {
-    // Ensure data directory exists
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
     salt = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(KEY_FILE, salt, 'utf8');
+    writeFileAtomic(KEY_FILE, salt);
   }
 
   return crypto.scryptSync(salt, 'gigaset-phonebook', 32);
@@ -118,6 +113,7 @@ function apiRequest(deviceUrl, method, endpoint, body = null, token = null) {
 
     const req = lib.request(options, (res) => {
       let data = '';
+      res.setEncoding('utf8');
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
         let parsed = {};
