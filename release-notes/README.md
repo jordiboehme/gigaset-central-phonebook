@@ -8,7 +8,7 @@ Releases before v1.3.2 have no file here. Their notes are on the GitHub release 
 
 ## How to release
 
-1. Change the version in `package.json`, `package-lock.json` and the HTML pages in `src/public` and add `release-notes/v<version>.md` in the same pull request.
+1. Change the version in `Cargo.toml` and `Cargo.lock` and add `release-notes/v<version>.md` in the same pull request.
 2. Merge it and wait until CI on `main` is green.
 3. Push the tag `v<version>`. CI builds the Docker image for it.
 4. Create the release: `gh release create v<version> --verify-tag --title v<version> --notes-file release-notes/v<version>.md`

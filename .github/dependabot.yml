@@ -1,13 +1,13 @@
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
     groups:
-      npm:
+      cargo:
         patterns: ['*']
   - package-ecosystem: github-actions
     directory: /
