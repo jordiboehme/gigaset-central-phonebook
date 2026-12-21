@@ -1,10 +1,13 @@
 const settings = require('./settings');
 
-const PHONE_FIELDS = ['office1', 'office2', 'mobile1', 'mobile2', 'home1', 'home2'];
+const { PHONE_FIELDS } = require('./contact');
 
 // Common separator characters in phone numbers
 const SEPARATOR_REGEX = /[.\-_,;/\\()[\]{}]/g;
 const SPACES_REGEX = /\s+/g;
+// The optional zero in numbers like +49 (0)176. Nobody dials it together with
+// the country code, and without the brackets the number would be wrong.
+const OPTIONAL_ZERO_REGEX = /^(\s*(?:\+|00)[\d\s.\-/]*?)\(0\)\s*/;
 
 /**
  * Check if a phone number needs conversion (starts with +)
@@ -58,6 +61,10 @@ function applyTransformations(phone, options) {
 
   let result = phone;
 
+  if (options.removeSeparators || options.phoneFormatConversion) {
+    result = result.replace(OPTIONAL_ZERO_REGEX, '$1');
+  }
+
   // Remove separators first (before format conversion)
   if (options.removeSeparators) {
     result = removeSeparators(result);
@@ -90,60 +97,29 @@ function formatEntryPhones(entry, options) {
 }
 
 /**
- * Format entry phones based on current settings
+ * Format phones of all entries based on current settings
  */
-function formatEntryIfEnabled(entry) {
+function formatEntriesIfEnabled(entries) {
   const currentSettings = settings.getSettings();
+  return entries.map(entry => formatEntryPhones(entry, currentSettings));
+}
 
-  // Check if any transformation is enabled
-  const hasTransformations = currentSettings.phoneFormatConversion ||
-                             currentSettings.removeSeparators ||
-                             currentSettings.removeSpaces;
-
-  if (!hasTransformations) {
-    return entry;
-  }
-
-  return formatEntryPhones(entry, currentSettings);
+function formatEntryIfEnabled(entry) {
+  return formatEntriesIfEnabled([entry])[0];
 }
 
 /**
  * Check if a phone number needs any transformation
  */
 function needsTransformation(phone, options) {
-  if (!phone) return false;
-
-  // Check for + prefix (needs format conversion)
-  if (options.phoneFormatConversion && phone.startsWith('+')) {
-    return true;
-  }
-
-  // Check for separators
-  if (options.removeSeparators && SEPARATOR_REGEX.test(phone)) {
-    return true;
-  }
-
-  // Check for spaces
-  if (options.removeSpaces && SPACES_REGEX.test(phone)) {
-    return true;
-  }
-
-  return false;
+  return !!phone && applyTransformations(phone, options) !== phone;
 }
 
 /**
  * Check if an entry has any phones needing transformation
  */
 function hasUnconvertedPhones(entry, options) {
-  // Reset regex lastIndex since we're using global flag
-  SEPARATOR_REGEX.lastIndex = 0;
-  SPACES_REGEX.lastIndex = 0;
-
-  return PHONE_FIELDS.some(field => {
-    SEPARATOR_REGEX.lastIndex = 0;
-    SPACES_REGEX.lastIndex = 0;
-    return needsTransformation(entry[field], options);
-  });
+  return PHONE_FIELDS.some(field => needsTransformation(entry[field], options));
 }
 
 /**
@@ -151,13 +127,6 @@ function hasUnconvertedPhones(entry, options) {
  */
 function countUnconvertedEntries(entries, options) {
   return entries.filter(entry => hasUnconvertedPhones(entry, options)).length;
-}
-
-/**
- * Convert all phone numbers in entries array
- */
-function convertAllEntries(entries, options) {
-  return entries.map(entry => formatEntryPhones(entry, options));
 }
 
 module.exports = {
@@ -169,9 +138,9 @@ module.exports = {
   applyTransformations,
   formatEntryPhones,
   formatEntryIfEnabled,
+  formatEntriesIfEnabled,
   hasUnconvertedPhones,
   countUnconvertedEntries,
-  convertAllEntries,
   PHONE_FIELDS,
   SEPARATOR_REGEX,
   SPACES_REGEX

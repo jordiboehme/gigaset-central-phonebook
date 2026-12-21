@@ -124,11 +124,14 @@
     try {
       const url = search ? `/api/entries?search=${encodeURIComponent(search)}` : '/api/entries';
       const response = await fetch(url);
-      entries = await response.json();
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      entries = result;
       sortEntries();
       renderTable();
     } catch (error) {
       console.error('Failed to load entries:', error);
+      if (window.showToast) window.showToast(error.message || 'Failed to load contacts', 'error', 10000);
     }
   }
 
@@ -340,7 +343,7 @@
             body: JSON.stringify(data)
           });
       if (!response.ok) {
-        throw new Error(`Server responded with ${response.status}`);
+        throw new Error(await errorMessage(response));
       }
       closeEntryModal();
       clearValidation();
@@ -349,7 +352,7 @@
       if (window.showToast) window.showToast(id ? 'Contact updated' : 'Contact added');
     } catch (error) {
       console.error('Failed to save entry:', error);
-      if (window.showToast) window.showToast('Failed to save contact', 'error');
+      if (window.showToast) window.showToast(`Failed to save contact: ${error.message}`, 'error');
     }
   }
 
@@ -367,7 +370,7 @@
     deleteCallback = async () => {
       try {
         const response = await fetch(`/api/entries/${id}`, { method: 'DELETE' });
-        if (!response.ok) throw new Error(`Server responded with ${response.status}`);
+        if (!response.ok) throw new Error(await errorMessage(response));
         selectedIds.delete(id);
         clearValidation();
         await loadEntries(searchInput.value.trim());
@@ -375,7 +378,7 @@
         if (window.showToast) window.showToast('Contact deleted');
       } catch (error) {
         console.error('Failed to delete entry:', error);
-        if (window.showToast) window.showToast('Failed to delete contact', 'error');
+        if (window.showToast) window.showToast(`Failed to delete contact: ${error.message}`, 'error');
       }
     };
     confirmModal.classList.remove('hidden');
@@ -391,7 +394,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ids: Array.from(selectedIds) })
         });
-        if (!response.ok) throw new Error(`Server responded with ${response.status}`);
+        if (!response.ok) throw new Error(await errorMessage(response));
         selectedIds.clear();
         clearValidation();
         await loadEntries(searchInput.value.trim());
@@ -399,7 +402,7 @@
         if (window.showToast) window.showToast(`Deleted ${count} contact${count !== 1 ? 's' : ''}`);
       } catch (error) {
         console.error('Failed to delete entries:', error);
-        if (window.showToast) window.showToast('Failed to delete contacts', 'error');
+        if (window.showToast) window.showToast(`Failed to delete contacts: ${error.message}`, 'error');
       }
     };
     confirmModal.classList.remove('hidden');
@@ -553,14 +556,14 @@
       }
 
       // Track all phones for duplicate detection
-      [entry.office1, entry.office2, entry.mobile1,
-       entry.mobile2, entry.home1, entry.home2]
+      const phones = [entry.office1, entry.office2, entry.mobile1,
+        entry.mobile2, entry.home1, entry.home2]
         .filter(Boolean)
-        .map(normalizePhone)
-        .forEach(phone => {
-          if (!phoneMap.has(phone)) phoneMap.set(phone, []);
-          phoneMap.get(phone).push(entry.id);
-        });
+        .map(normalizePhone);
+      new Set(phones).forEach(phone => {
+        if (!phoneMap.has(phone)) phoneMap.set(phone, []);
+        phoneMap.get(phone).push(entry.id);
+      });
     });
 
     // Find duplicates
@@ -604,6 +607,11 @@
   }
 
   // Utilities
+  async function errorMessage(response) {
+    const body = await response.json().catch(() => ({}));
+    return body.error || `Server responded with ${response.status}`;
+  }
+
   function escapeHtml(str) {
     if (!str) return '';
     const div = document.createElement('div');

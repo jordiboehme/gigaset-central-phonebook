@@ -56,7 +56,8 @@ function createApp({ authUser, authPass } = {}) {
 
   // Middleware
   app.use(createBasicAuth(authUser, authPass));
-  app.use(express.json());
+  // The import sends all contacts back as JSON, so allow as much as for uploads
+  app.use(express.json({ limit: '20mb' }));
   app.use(express.static(path.join(__dirname, 'public')));
 
   // Routes
@@ -64,6 +65,14 @@ function createApp({ authUser, authPass } = {}) {
   app.use('/api/settings', settingsRoutes);
   app.use('/api/gigaset', gigasetRoutes);
   app.use('/', phonebookRoutes);
+
+  // Errors before or outside a route, like invalid JSON
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+    if (status === 500) console.error('Request failed:', err);
+    res.status(status).json({ error: status === 500 ? 'Internal server error' : err.message });
+  });
 
   return app;
 }

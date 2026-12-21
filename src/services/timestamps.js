@@ -1,36 +1,35 @@
-const fs = require('fs');
-const path = require('path');
+const { dataFile, readJson, writeJson } = require('./files');
 
-const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data');
-const TIMESTAMPS_FILE = path.join(DATA_DIR, 'timestamps.json');
+const TIMESTAMPS_FILE = dataFile('timestamps.json');
 
 // 24 hours in milliseconds
 const BANNER_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-}
-
+/**
+ * Timestamps only control the refresh reminder and caching. A damaged file is
+ * treated like a missing one and is replaced on the next change.
+ */
 function loadTimestamps() {
-  ensureDataDir();
-  if (!fs.existsSync(TIMESTAMPS_FILE)) {
-    return { phonebookModified: null, gigasetRefreshed: null };
-  }
+  let stored = null;
   try {
-    const data = fs.readFileSync(TIMESTAMPS_FILE, 'utf8');
-    return JSON.parse(data);
+    stored = readJson(TIMESTAMPS_FILE);
   } catch (error) {
-    return { phonebookModified: null, gigasetRefreshed: null };
+    console.error('Ignoring timestamps:', error.message);
   }
+  const time = value => (Number.isFinite(value) ? value : null);
+  return {
+    phonebookModified: time(stored?.phonebookModified),
+    gigasetRefreshed: time(stored?.gigasetRefreshed)
+  };
 }
 
 function saveTimestamps(timestamps) {
-  ensureDataDir();
-  const tmpFile = TIMESTAMPS_FILE + '.tmp';
-  fs.writeFileSync(tmpFile, JSON.stringify(timestamps, null, 2), 'utf8');
-  fs.renameSync(tmpFile, TIMESTAMPS_FILE);
+  try {
+    writeJson(TIMESTAMPS_FILE, timestamps);
+  } catch (error) {
+    // The phonebook itself is already saved, so don't report a failure
+    console.error('Failed to save timestamps:', error);
+  }
 }
 
 /**
@@ -45,11 +44,12 @@ function updatePhonebookModified() {
 
 /**
  * Update the Gigaset refresh timestamp.
- * Called after successful refresh of Gigaset device.
+ * Called after successful refresh of Gigaset device, with the time the refresh
+ * started. The device may have missed changes made after that.
  */
-function updateGigasetRefreshed() {
+function updateGigasetRefreshed(startedAt) {
   const timestamps = loadTimestamps();
-  timestamps.gigasetRefreshed = Date.now();
+  timestamps.gigasetRefreshed = startedAt;
   saveTimestamps(timestamps);
 }
 
@@ -78,8 +78,8 @@ function needsRefresh() {
     return true;
   }
 
-  // Needs refresh if phonebook was modified after last refresh
-  return timestamps.phonebookModified > timestamps.gigasetRefreshed;
+  // Needs refresh if phonebook was modified since the last refresh started
+  return timestamps.phonebookModified >= timestamps.gigasetRefreshed;
 }
 
 /**

@@ -85,3 +85,34 @@ test('returns empty array for garbage input', () => {
   assert.deepStrictEqual(vcard.parseVCard('not a vcard at all'), []);
   assert.deepStrictEqual(vcard.parseVCard(''), []);
 });
+
+test('reads grouped lines as exported by Apple', () => {
+  const [c] = vcard.parseVCard(card(['N:Doe;Jane;;;', 'item1.TEL;type=CELL;type=pref:0176', 'item1.X-ABLabel:Mobile']));
+  assert.strictEqual(c.mobile1, '0176');
+});
+
+test('reads type lists, quoted types and vCard 2.1 types', () => {
+  const [c] = vcard.parseVCard(card([
+    'N:Doe;Jane;;;', 'TEL;TYPE=voice,work:030', 'TEL;TYPE="voice,cell":0176', 'TEL;WORK;VOICE:031'
+  ]));
+  assert.strictEqual(c.office1, '030');
+  assert.strictEqual(c.mobile1, '0176');
+  assert.strictEqual(c.office2, '031');
+});
+
+test('reads vCard 4.0 tel URIs', () => {
+  const [c] = vcard.parseVCard(card(['N:Doe;Jane;;;', 'TEL;VALUE=uri;TYPE=cell:tel:+49-176-1;ext=5']));
+  assert.strictEqual(c.mobile1, '+49-176-1');
+});
+
+test('keeps the full name when N follows FN and is empty', () => {
+  const [c] = vcard.parseVCard(card(['FN:Pizza Place', 'N:;;;;', 'TEL:1']));
+  assert.strictEqual(c.name, 'Pizza');
+  assert.strictEqual(c.surname, 'Place');
+});
+
+test('an escaped semicolon does not split the name', () => {
+  const [c] = vcard.parseVCard(card(['N:Doe\\; Sons;Jane;;;', 'TEL:1']));
+  assert.strictEqual(c.surname, 'Doe; Sons');
+  assert.strictEqual(c.name, 'Jane');
+});

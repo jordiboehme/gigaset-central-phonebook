@@ -9,9 +9,9 @@ const timestamps = require('../services/timestamps');
  * Test connection to Gigaset device with provided credentials.
  */
 router.post('/test', async (req, res) => {
-  const { deviceUrl, username, password } = req.body;
+  const { deviceUrl, username, password } = req.body || {};
 
-  if (!deviceUrl || !username || !password) {
+  if (![deviceUrl, username, password].every(value => value && typeof value === 'string')) {
     return res.status(400).json({
       success: false,
       message: 'Device URL, username, and password are required'
@@ -54,6 +54,7 @@ router.post('/refresh', async (req, res) => {
       });
     }
 
+    const startedAt = Date.now();
     const result = await gigaset.triggerRefresh(
       gigasetConfig.deviceUrl,
       gigasetConfig.username,
@@ -62,7 +63,7 @@ router.post('/refresh', async (req, res) => {
 
     if (result.success) {
       // Update the refresh timestamp
-      timestamps.updateGigasetRefreshed();
+      timestamps.updateGigasetRefreshed(startedAt);
     }
 
     res.json(result);

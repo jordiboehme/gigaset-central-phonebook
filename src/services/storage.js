@@ -1,157 +1,128 @@
 const fs = require('fs');
-const path = require('path');
 const { randomUUID } = require('crypto');
 const cache = require('./cache');
 const timestamps = require('./timestamps');
+const { dataFile, readJson, writeJson } = require('./files');
+const { FIELDS, isObject, repairStored } = require('./contact');
 
-const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data');
-const PHONEBOOK_FILE = path.join(DATA_DIR, 'phonebook.json');
-
-function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-}
+const PHONEBOOK_FILE = dataFile('phonebook.json');
 
 function loadPhonebook() {
-  ensureDataDir();
-  if (!fs.existsSync(PHONEBOOK_FILE)) {
+  const phonebook = readJson(PHONEBOOK_FILE, data => Array.isArray(data.entries));
+  if (!phonebook) {
     return { entries: [] };
   }
-  const data = fs.readFileSync(PHONEBOOK_FILE, 'utf8');
-  return JSON.parse(data);
+  return { ...phonebook, entries: phonebook.entries.filter(isObject).map(repairStored) };
 }
 
 function savePhonebook(phonebook) {
-  ensureDataDir();
-  // Write to a temp file and rename so a crash mid-write can't corrupt the phonebook
-  const tmpFile = PHONEBOOK_FILE + '.tmp';
-  fs.writeFileSync(tmpFile, JSON.stringify(phonebook, null, 2), 'utf8');
-  fs.renameSync(tmpFile, PHONEBOOK_FILE);
+  writeJson(PHONEBOOK_FILE, phonebook);
   cache.invalidate();
   timestamps.updatePhonebookModified();
 }
 
-function generateId() {
-  return randomUUID();
+function newEntry(contact) {
+  const entry = { id: randomUUID() };
+  for (const field of FIELDS) entry[field] = contact[field] || '';
+  return entry;
 }
 
 function getAllEntries() {
   return loadPhonebook().entries;
 }
 
-function getEntryById(id) {
-  const entries = getAllEntries();
-  return entries.find(e => e.id === id);
-}
-
-function createEntry(entry) {
+function createEntry(contact) {
   const phonebook = loadPhonebook();
-  const newEntry = {
-    id: generateId(),
-    surname: entry.surname || '',
-    name: entry.name || '',
-    office1: entry.office1 || '',
-    office2: entry.office2 || '',
-    mobile1: entry.mobile1 || '',
-    mobile2: entry.mobile2 || '',
-    home1: entry.home1 || '',
-    home2: entry.home2 || ''
-  };
-  phonebook.entries.push(newEntry);
+  const entry = newEntry(contact);
+  phonebook.entries.push(entry);
   savePhonebook(phonebook);
-  return newEntry;
+  return entry;
 }
 
 function updateEntry(id, updates) {
   const phonebook = loadPhonebook();
-  const index = phonebook.entries.findIndex(e => e.id === id);
-  if (index === -1) {
+  const entry = phonebook.entries.find(e => e.id === id);
+  if (!entry) {
     return null;
   }
-  const entry = phonebook.entries[index];
-  phonebook.entries[index] = {
-    ...entry,
-    surname: updates.surname !== undefined ? updates.surname : entry.surname,
-    name: updates.name !== undefined ? updates.name : entry.name,
-    office1: updates.office1 !== undefined ? updates.office1 : entry.office1,
-    office2: updates.office2 !== undefined ? updates.office2 : entry.office2,
-    mobile1: updates.mobile1 !== undefined ? updates.mobile1 : entry.mobile1,
-    mobile2: updates.mobile2 !== undefined ? updates.mobile2 : entry.mobile2,
-    home1: updates.home1 !== undefined ? updates.home1 : entry.home1,
-    home2: updates.home2 !== undefined ? updates.home2 : entry.home2
-  };
+  Object.assign(entry, updates);
   savePhonebook(phonebook);
-  return phonebook.entries[index];
+  return entry;
 }
 
 function deleteEntry(id) {
-  const phonebook = loadPhonebook();
-  const index = phonebook.entries.findIndex(e => e.id === id);
-  if (index === -1) {
-    return false;
-  }
-  phonebook.entries.splice(index, 1);
-  savePhonebook(phonebook);
-  return true;
+  return deleteEntries([id]) > 0;
 }
 
 function deleteEntries(ids) {
   const phonebook = loadPhonebook();
   const idsSet = new Set(ids);
-  const originalLength = phonebook.entries.length;
-  phonebook.entries = phonebook.entries.filter(e => !idsSet.has(e.id));
-  const deletedCount = originalLength - phonebook.entries.length;
-  savePhonebook(phonebook);
+  const remaining = phonebook.entries.filter(e => !idsSet.has(e.id));
+  const deletedCount = phonebook.entries.length - remaining.length;
+  if (deletedCount > 0) {
+    savePhonebook({ ...phonebook, entries: remaining });
+  }
   return deletedCount;
 }
 
-function importEntries(entries) {
+/**
+ * Add contacts and change existing ones in a single save, so an import is
+ * either done completely or not at all.
+ *
+ * changes is a list of { id, change }, where change gets the stored entry and
+ * returns the fields to update. Returns how many entries were added or changed.
+ */
+function applyChanges(newContacts, changes) {
   const phonebook = loadPhonebook();
-  const newEntries = entries.map(entry => ({
-    id: generateId(),
-    surname: entry.surname || '',
-    name: entry.name || '',
-    office1: entry.office1 || '',
-    office2: entry.office2 || '',
-    mobile1: entry.mobile1 || '',
-    mobile2: entry.mobile2 || '',
-    home1: entry.home1 || '',
-    home2: entry.home2 || ''
-  }));
-  phonebook.entries.push(...newEntries);
-  savePhonebook(phonebook);
-  return newEntries.length;
+  const byId = new Map(phonebook.entries.map(e => [e.id, e]));
+  let count = newContacts.length;
+
+  for (const { id, change } of changes) {
+    const entry = byId.get(id);
+    if (!entry) continue;
+    const updates = change(entry);
+    if (Object.keys(updates).length > 0) {
+      Object.assign(entry, updates);
+      count++;
+    }
+  }
+  phonebook.entries.push(...newContacts.map(newEntry));
+
+  if (count > 0) {
+    savePhonebook(phonebook);
+  }
+  return count;
 }
 
-function getPhonebookJson() {
-  return loadPhonebook();
+function importEntries(contacts) {
+  return applyChanges(contacts, []);
 }
 
-function replaceAllEntries(entries) {
-  const newEntries = entries.map(entry => ({
-    id: generateId(),
-    surname: entry.surname || '',
-    name: entry.name || '',
-    office1: entry.office1 || '',
-    office2: entry.office2 || '',
-    mobile1: entry.mobile1 || '',
-    mobile2: entry.mobile2 || '',
-    home1: entry.home1 || '',
-    home2: entry.home2 || ''
-  }));
-  savePhonebook({ entries: newEntries });
-  return newEntries.length;
+function replaceAllEntries(contacts) {
+  savePhonebook({ entries: contacts.map(newEntry) });
+  return contacts.length;
+}
+
+/**
+ * When the phonebook last changed: the recorded time, or the time of the file
+ * if somebody restored or edited it by hand.
+ */
+function getLastModified() {
+  const recorded = timestamps.getTimestamps().phonebookModified || 0;
+  const stat = fs.statSync(PHONEBOOK_FILE, { throwIfNoEntry: false });
+  const modified = Math.max(recorded, stat ? stat.mtimeMs : 0);
+  return modified ? new Date(modified) : undefined;
 }
 
 module.exports = {
   getAllEntries,
-  getEntryById,
   createEntry,
   updateEntry,
   deleteEntry,
   deleteEntries,
+  applyChanges,
   importEntries,
   replaceAllEntries,
-  getPhonebookJson
+  getLastModified,
+  getPhonebookJson: loadPhonebook
 };

@@ -49,7 +49,7 @@ test('formatEntryPhones formats every phone field but not names', () => {
 });
 
 test('needsTransformation detects convertible numbers', () => {
-  const options = { phoneFormatConversion: true, removeSeparators: true, removeSpaces: true };
+  const options = { phoneFormatConversion: true, localCountryCode: '+49', removeSeparators: true, removeSpaces: true };
   assert.strictEqual(formatter.needsTransformation('+49176', options), true);
   assert.strictEqual(formatter.needsTransformation('030-123', options), true);
   assert.strictEqual(formatter.needsTransformation('030 123', options), true);
@@ -57,11 +57,19 @@ test('needsTransformation detects convertible numbers', () => {
 });
 
 test('countUnconvertedEntries counts entries with convertible phones', () => {
-  const options = { phoneFormatConversion: true, removeSeparators: false, removeSpaces: false };
+  const options = { phoneFormatConversion: true, localCountryCode: '+49', removeSeparators: false, removeSpaces: false };
   const entries = [
     { office1: '+49301', mobile1: '', home1: '' },
     { office1: '0301', mobile1: '', home1: '' },
     { office1: '', mobile1: '+34609', home1: '' }
   ];
   assert.strictEqual(formatter.countUnconvertedEntries(entries, options), 2);
+});
+
+test('drops the optional (0) after a country code', () => {
+  const all = { removeSeparators: true, removeSpaces: true, phoneFormatConversion: true, localCountryCode: '+49' };
+  assert.strictEqual(formatter.applyTransformations('+49 (0)176 123', all), '0176123');
+  assert.strictEqual(formatter.applyTransformations('+43 (0) 1 234', all), '00431234');
+  assert.strictEqual(formatter.applyTransformations('+49 (0)176', { removeSeparators: true }), '+49 176');
+  assert.strictEqual(formatter.applyTransformations('(0) 176', all), '0176');
 });
