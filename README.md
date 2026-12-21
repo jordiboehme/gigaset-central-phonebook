@@ -26,13 +26,13 @@ A web-based phonebook management server that generates XML phonebook files for G
 - **Phonebook Validation** - Detect entries without phone numbers and duplicate numbers
 - **XML Endpoint** - Serves Gigaset-compatible XML at `/phonebook.xml`
 - **Authentication** - Optional HTTP Basic auth for the web UI
-- **Docker Support** - Ready-to-use Docker and Docker Compose configuration
+- **Docker Support** - Ready-to-use Docker and Docker Compose configuration, the image is smaller than 4 MB
 
 ## Setup
 
 ### Prerequisites
 
-- Node.js 18+ **or** Docker
+- Docker **or** Rust (only to build it yourself)
 
 ### Option 1: Docker Compose (Recommended)
 
@@ -46,11 +46,14 @@ To stop:
 docker-compose down
 ```
 
-### Option 2: npm
+The image runs on amd64, arm64 and armv7. It has no shell, `docker exec` only works with `phonebook healthcheck` and `phonebook --version`.
+
+### Option 2: Build it yourself
+
+Install [Rust](https://rustup.rs) and a C compiler. Then run:
 
 ```bash
-npm install
-npm start
+cargo run --release
 ```
 
 The server starts at http://localhost:3000
@@ -89,6 +92,10 @@ Some Gigaset devices may not support dialing numbers with the + prefix. The Sett
 - **Optional zero**: `+49 (0)176 12345678` → `017612345678` (the `(0)` is dropped)
 
 Configure your local country code in Settings to ensure local numbers are converted correctly. Existing contacts can be bulk-converted using the "Apply to Existing Entries" button.
+
+### HTTPS
+
+The server itself only speaks HTTP. If you want HTTPS for the web interface, put a reverse proxy like Traefik in front of it.
 
 ### Gigaset Device Configuration
 

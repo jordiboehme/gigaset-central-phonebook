@@ -1,6 +1,6 @@
 services:
   phonebook:
-    image: ghcr.io/jordiboehme/gigaset-central-phonebook:main
+    image: ghcr.io/jordiboehme/gigaset-central-phonebook:latest
     ports:
       - "3000:3000"
     volumes:

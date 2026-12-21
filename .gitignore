@@ -1,4 +1,3 @@
-node_modules/
 data/
 spec/
 .env
@@ -6,3 +5,4 @@ spec/
 .DS_Store
 CLAUDE.md
 .serena/
+target/
