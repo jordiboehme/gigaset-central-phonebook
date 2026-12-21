@@ -6,7 +6,10 @@ A web-based phonebook management server that generates XML phonebook files for G
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/V7V31T6CL9)
 
-![Gigaset Central Phonebook Screenshot](docs/images/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/screenshot-light.png">
+  <img alt="List of contacts in the web interface" src="docs/images/screenshot.png">
+</picture>
 
 ## Compatible Devices
 
@@ -18,7 +21,8 @@ A web-based phonebook management server that generates XML phonebook files for G
 
 ## Features
 
-- **Web UI** - Responsive, mobile-friendly interface for managing contacts
+- **Web UI** - Responsive, mobile-friendly interface for managing contacts, with a dark and a light theme
+- **Gigaset Refresh** - Tells your Gigaset device to load the phonebook again after a change
 - **Phone Number Formatting** - Automatic conversion of international numbers (+49...) to local dial format (0...)
 - **vCard Import** - Import contacts from `.vcf` files (supports vCard 3.0/4.0)
 - **JSON Import/Export** - Backup and restore phonebook with merge or replace options
@@ -37,13 +41,22 @@ A web-based phonebook management server that generates XML phonebook files for G
 ### Option 1: Docker Compose (Recommended)
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 To stop:
 
 ```bash
-docker-compose down
+docker compose down
+```
+
+Change `AUTH_USER` and `AUTH_PASS` in `docker-compose.yml` first.
+
+To update to the latest release:
+
+```bash
+docker compose pull
+docker compose up -d
 ```
 
 The image runs on amd64, arm64 and armv7. It has no shell, `docker exec` only works with `phonebook healthcheck` and `phonebook --version`.
@@ -67,7 +80,11 @@ The server starts at http://localhost:3000
 | `AUTH_PASS` | Basic auth password (optional) | -        |
 | `DATA_DIR`  | Directory for phonebook data   | `./data` |
 
-Set these in your environment or in `docker-compose.yml`.
+Set these in your environment or in `docker-compose.yml`. The login protects everything except `/phonebook.xml`, because the phones can't log in.
+
+### Backup
+
+All data is in the data directory (`./data` with the Docker Compose file). Copy the whole directory, it also contains the key for the stored Gigaset password. To save only the contacts, use the export in the web interface.
 
 ## Usage
 
@@ -91,7 +108,7 @@ Some Gigaset devices may not support dialing numbers with the + prefix. The Sett
 - **International numbers**: `+34609123456` → `0034609123456` (+ replaced with 00)
 - **Optional zero**: `+49 (0)176 12345678` → `017612345678` (the `(0)` is dropped)
 
-Configure your local country code in Settings to ensure local numbers are converted correctly. Existing contacts can be bulk-converted using the "Apply to Existing Entries" button.
+Configure your local country code in Settings to ensure local numbers are converted correctly. Existing contacts can be bulk-converted with the button "Apply Transformations to All Entries".
 
 ### HTTPS
 
@@ -106,6 +123,16 @@ http://<your-server-ip>:3000/phonebook.xml
 ```
 
 Refer to your device's administration guide for the exact setting location (typically under **Settings > Telephony > Central Phonebook**).
+
+### Refresh the Phonebook on the Device
+
+Gigaset devices load the phonebook from time to time. If you don't want to wait after a change, let the server tell your device:
+
+1. Open the Settings page and enter the address, username and password of your Gigaset device.
+2. Click "Test Connection" and then "Save Settings".
+3. Click "Refresh Phonebook Now". After later changes, a reminder with a refresh button appears above your contacts.
+
+The password is stored encrypted. The refresh doesn't work while another admin is logged in on the device.
 
 ## Phonebook Constraints
 
