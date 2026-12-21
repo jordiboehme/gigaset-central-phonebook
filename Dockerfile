@@ -1,7 +1,7 @@
 # Build stage: runs on the machine that builds and compiles for the target.
 # So no emulation is needed. The linker comes with Rust, clang compiles the
 # encryption library.
-FROM --platform=$BUILDPLATFORM rust:1.99.1-slim AS builder
+FROM --platform=$BUILDPLATFORM rust:1.100.0-slim AS builder
 
 RUN apt-get update && apt-get install --yes --no-install-recommends clang llvm
 
